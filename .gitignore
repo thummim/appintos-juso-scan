@@ -1,1 +1,16 @@
-node_modules/\ndist/\n.ait\n*.local
+node_modules/
+dist/
+.ait
+*.local
+*.ait
+.ait-session/
+release/
+docs/build/
+playwright-report/
+test-results/
+.granite/
+worker/
+.playwright-mcp/
+*.png
+!public/icon.png
+

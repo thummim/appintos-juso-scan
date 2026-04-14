@@ -1,92 +1,261 @@
-import { useState } from 'react';
-import { SearchBar } from './components/SearchBar';
-import { AddressCard } from './components/AddressCard';
-import { PriceSection } from './components/PriceSection';
-import { TransactionList } from './components/TransactionList';
-import { AuctionBadge } from './components/AuctionBadge';
-import { searchMockAddress } from './mock/data';
-import type { PropertyReport } from './types/property';
+import { lazy, Suspense, useState, useCallback } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { AddressSearch } from './components/AddressSearch';
+import { ComparisonView } from './components/ComparisonView';
+import { TabView } from './components/TabView';
+import { usePropertySearch } from './hooks/usePropertySearch';
+import { useCommercialAnalysis } from './hooks/useCommercialAnalysis';
+import { searchAddresses } from './services/address';
+import type { AddressSearchResult } from './services/types';
+
+const CommercialAnalysis = lazy(() =>
+  import('./components/CommercialAnalysis').then((m) => ({ default: m.CommercialAnalysis })),
+);
+const CommercialTransactionList = lazy(() =>
+  import('./components/CommercialTransactionList').then((m) => ({ default: m.CommercialTransactionList })),
+);
+const CommercialAuctionList = lazy(() =>
+  import('./components/CommercialAuctionList').then((m) => ({ default: m.CommercialAuctionList })),
+);
+
+// Wrapper to use the commercial analysis hook for comparison
+function ComparisonLoader({
+  addrA,
+  addrB,
+}: {
+  addrA: AddressSearchResult;
+  addrB: AddressSearchResult;
+}) {
+  const a = useCommercialAnalysis(addrA.roadAddr, addrA.emdNm, addrA.admCd);
+  const b = useCommercialAnalysis(addrB.roadAddr, addrB.emdNm, addrB.admCd);
+
+  if (a.loading || b.loading) {
+    return (
+      <div style={{ padding: 40, textAlign: 'center' }}>
+        <span style={{ fontSize: 15, color: '#B0B8C1' }}>두 지역 비교 분석 중...</span>
+      </div>
+    );
+  }
+  if (a.error || b.error) {
+    return (
+      <div style={{ padding: 20, textAlign: 'center', color: '#EF4444', fontSize: 14 }}>
+        {a.error || b.error}
+      </div>
+    );
+  }
+  if (!a.report || !b.report) return null;
+
+  return (
+    <ComparisonView
+      reportA={a.report}
+      reportB={b.report}
+      labelA={addrA.emdNm}
+      labelB={addrB.emdNm}
+    />
+  );
+}
 
 export default function App() {
-  const [report, setReport] = useState<PropertyReport | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { report, loading, error, search, reset } =
+    usePropertySearch();
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareAddrA, setCompareAddrA] = useState<AddressSearchResult | null>(null);
+  const [compareAddrB, setCompareAddrB] = useState<AddressSearchResult | null>(null);
 
-  const handleSearch = async (query: string) => {
-    setLoading(true);
-    setError(null);
-    // Simulate network delay
-    await new Promise((r) => setTimeout(r, 600));
-    const result = searchMockAddress(query);
-    if (result) {
-      setReport(result);
-    } else {
-      setError('해당 주소의 부동산 정보를 찾을 수 없습니다.');
-      setReport(null);
+  const handleExampleSearch = async (keyword: string) => {
+    try {
+      const results = await searchAddresses(keyword);
+      if (results.length > 0) {
+        search(results[0]);
+      }
+    } catch {
+      // Silently ignore — user can retry manually
     }
-    setLoading(false);
   };
+
+  const handleCompareSelectA = useCallback((addr: AddressSearchResult) => {
+    setCompareAddrA(addr);
+  }, []);
+
+  const handleCompareSelectB = useCallback((addr: AddressSearchResult) => {
+    setCompareAddrB(addr);
+  }, []);
+
+  const exitCompareMode = useCallback(() => {
+    setCompareMode(false);
+    setCompareAddrA(null);
+    setCompareAddrB(null);
+  }, []);
 
   return (
     <div style={styles.container}>
-      <header style={styles.header}>
-        <h1 style={styles.logo}>주소스캔</h1>
-        <p style={styles.tagline}>주소 하나로 부동산 정보 한눈에</p>
-      </header>
+      <div style={styles.subtitleBar}>
+        <p style={styles.tagline}>이 자리에 창업해도 될까?</p>
+      </div>
 
-      <SearchBar onSearch={handleSearch} loading={loading} />
-
-      {error && <p style={styles.error}>{error}</p>}
-
-      {!report && !error && (
-        <div style={styles.empty}>
-          <div style={styles.emptyIcon}>🏠</div>
-          <p style={styles.emptyText}>도로명주소를 입력하면<br />공시가격, 실거래가, 거래내역을<br />한눈에 볼 수 있어요</p>
-          <div style={styles.examples}>
-            <p style={styles.exampleTitle}>예시 검색어</p>
-            {['서울 동작구 상도로 369', '래미안 퍼스트시티'].map((ex) => (
-              <button key={ex} style={styles.exampleBtn} onClick={() => handleSearch(ex)}>
-                {ex}
-              </button>
-            ))}
+      {!compareMode ? (
+        <div style={styles.searchRow}>
+          <div style={{ flex: 1 }}>
+            <AddressSearch onSelect={search} loading={loading} />
           </div>
+          <div style={styles.searchBtns}>
+            <button
+              style={styles.compareBtn}
+              onClick={() => { reset(); setCompareMode(true); }}
+            >
+              비교
+            </button>
+            {report && (
+              <button style={styles.resetBtn} onClick={reset}>
+                새 검색
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div style={styles.compareSection}>
+          <div style={styles.compareInputs}>
+            <div style={styles.compareInputWrap}>
+              <span style={styles.compareLabel}>A 지역</span>
+              <AddressSearch onSelect={handleCompareSelectA} loading={false} />
+              {compareAddrA && (
+                <span style={styles.compareSelected}>{compareAddrA.roadAddr}</span>
+              )}
+            </div>
+            <div style={styles.compareInputWrap}>
+              <span style={styles.compareLabel}>B 지역</span>
+              <AddressSearch onSelect={handleCompareSelectB} loading={false} />
+              {compareAddrB && (
+                <span style={styles.compareSelected}>{compareAddrB.roadAddr}</span>
+              )}
+            </div>
+          </div>
+          <button style={styles.resetBtn} onClick={exitCompareMode}>
+            비교 종료
+          </button>
         </div>
       )}
 
-      {report && (
-        <div style={styles.results}>
-          <AddressCard
-            address={report.address}
-            buildingName={report.buildingName}
-            buildingType={report.buildingType}
-            completionYear={report.completionYear}
-            totalUnits={report.totalUnits}
-          />
-          <PriceSection
-            officialPrices={report.officialPrices}
-            estimatedPrice={report.estimatedPrice}
-          />
-          <TransactionList transactions={report.recentTransactions} />
-          {report.auctionStatus && (
-            <AuctionBadge
-              active={report.auctionStatus.active}
-              count={report.auctionStatus.count}
-              latestDate={report.auctionStatus.latestDate}
-            />
-          )}
+      <AnimatePresence>
+        {loading && (
+          <motion.div
+            style={styles.loadingWrap}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <p style={styles.loadingText}>주소 정보 확인 중...</p>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-          {/* Registry link */}
-          <div style={styles.registryCard}>
-            <h3 style={styles.registryTitle}>등기부등본</h3>
-            <p style={styles.registryDesc}>등기부등본은 인터넷등기소에서 열람할 수 있습니다 (700원)</p>
-            <button
-              style={styles.registryBtn}
-              onClick={() => window.open('https://www.iros.go.kr', '_blank')}
-            >
-              인터넷등기소 바로가기 →
-            </button>
+      <AnimatePresence>
+        {error && (
+          <motion.p
+            style={styles.error}
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+          >
+            {error}
+          </motion.p>
+        )}
+      </AnimatePresence>
+
+      {!report && !loading && !error && (
+        <motion.div
+          style={styles.empty}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+        >
+          <svg style={styles.emptyIcon} viewBox="0 0 24 24" fill="none" stroke="#B0B8C1" strokeWidth="1.5">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
+            <circle cx="12" cy="9" r="2.5" />
+          </svg>
+          <p style={styles.emptyText}>
+            주소를 입력하면 상권을 분석해드립니다
+          </p>
+          <div style={styles.examples}>
+            <p style={styles.exampleTitle}>예시 검색어</p>
+            {['강남역', '홍대입구', '서울 동작구 상도로 369'].map((ex, i) => (
+              <motion.button
+                key={ex}
+                style={styles.exampleBtn}
+                onClick={() => handleExampleSearch(ex)}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 + i * 0.1 }}
+                whileTap={{ scale: 0.97 }}
+              >
+                {ex}
+              </motion.button>
+            ))}
           </div>
+        </motion.div>
+      )}
 
+      <AnimatePresence>
+        {!compareMode && report && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+          >
+            <TabView
+              tabs={[
+                {
+                  key: 'commercial',
+                  label: '상권',
+                  content: (
+                    <Suspense fallback={<div style={{ padding: 20, textAlign: 'center', color: '#B0B8C1' }}>상권 분석 중...</div>}>
+                      <CommercialAnalysis
+                        roadAddr={report.address.roadAddress}
+                        dongName={report.address.dong}
+                        admCd={report.address.admCd}
+                        bdNm={report.address.bdNm}
+                        sggNm={report.address.sigungu}
+                      />
+                    </Suspense>
+                  ),
+                },
+                {
+                  key: 'trades',
+                  label: '상가거래',
+                  content: (
+                    <Suspense fallback={<div style={{ padding: 20, textAlign: 'center', color: '#B0B8C1' }}>로딩 중...</div>}>
+                      <CommercialTransactionList
+                        lawdCd={(report.address.admCd ?? '').substring(0, 5)}
+                        emdNm={report.address.dong}
+                        jibun={report.address.lnbrMnnm ?? ''}
+                      />
+                    </Suspense>
+                  ),
+                },
+                {
+                  key: 'auction',
+                  label: '공매',
+                  content: (
+                    <Suspense fallback={<div style={{ padding: 20, textAlign: 'center', color: '#B0B8C1' }}>공매 정보 로딩 중...</div>}>
+                      <CommercialAuctionList
+                        sido={report.address.sido}
+                        sigungu={report.address.sigungu}
+                        emdNm={report.address.dong}
+                      />
+                    </Suspense>
+                  ),
+                },
+              ]}
+            />
+            <div style={{ height: 40 }} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Comparison results */}
+      {compareMode && compareAddrA && compareAddrB && (
+        <div style={{ padding: '0 16px' }}>
+          <ComparisonLoader addrA={compareAddrA} addrB={compareAddrB} />
           <div style={{ height: 40 }} />
         </div>
       )}
@@ -97,46 +266,116 @@ export default function App() {
 const styles: Record<string, React.CSSProperties> = {
   container: {
     minHeight: '100vh',
-    backgroundColor: '#F3F4F6',
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    backgroundColor: '#F4F4F4',
+    fontFamily:
+      "-apple-system, BlinkMacSystemFont, 'Pretendard', sans-serif",
   },
-  header: {
-    padding: '48px 20px 8px',
-    backgroundColor: '#2563EB',
-    color: 'white',
-  },
-  logo: {
-    margin: 0,
-    fontSize: 24,
-    fontWeight: 800,
+  subtitleBar: {
+    padding: '8px 24px 0',
+    backgroundColor: 'white',
   },
   tagline: {
-    marginTop: 4,
-    fontSize: 14,
-    opacity: 0.85,
+    margin: 0,
+    fontSize: 13,
+    color: '#8B95A1',
+  },
+  searchRow: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: 'white',
+    paddingRight: 24,
+    paddingBottom: 12,
+    borderBottom: '1px solid #E5E8EB',
+  },
+  searchBtns: {
+    display: 'flex',
+    gap: 6,
+    marginTop: 16,
+    flexShrink: 0,
+  },
+  compareBtn: {
+    padding: '12px 14px',
+    border: '1px solid #191F28',
+    borderRadius: 12,
+    backgroundColor: '#191F28',
+    color: 'white',
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap' as const,
+  },
+  resetBtn: {
+    padding: '12px 14px',
+    border: '1px solid #E5E8EB',
+    borderRadius: 12,
+    backgroundColor: 'white',
+    color: '#4E5968',
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap' as const,
+  },
+  compareSection: {
+    backgroundColor: 'white',
+    padding: '12px 24px 16px',
+    borderBottom: '1px solid #E5E8EB',
+  },
+  compareInputs: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: 12,
+  },
+  compareInputWrap: {
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: 4,
+  },
+  compareLabel: {
+    fontSize: 13,
+    fontWeight: 700,
+    color: '#191F28',
+    paddingLeft: 24,
+  },
+  compareSelected: {
+    fontSize: 12,
+    color: '#10B981',
+    paddingLeft: 24,
+    fontWeight: 500,
+  },
+  loadingWrap: {
+    padding: '24px',
+    textAlign: 'center',
+  },
+  loadingText: {
+    fontSize: 13,
+    color: '#8B95A1',
+    textAlign: 'center',
   },
   error: {
-    margin: '20px',
+    margin: '24px',
     padding: 16,
     backgroundColor: '#FEF2F2',
-    color: '#DC2626',
-    borderRadius: 12,
-    fontSize: 14,
+    color: '#F44336',
+    borderRadius: 16,
+    fontSize: 15,
     textAlign: 'center',
   },
   empty: {
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
-    padding: '60px 20px',
+    padding: '60px 24px',
   },
   emptyIcon: {
-    fontSize: 48,
+    width: 48,
+    height: 48,
+    marginBottom: 8,
   },
   emptyText: {
     marginTop: 16,
-    fontSize: 16,
-    color: '#6B7280',
+    fontSize: 15,
+    color: '#8B95A1',
     textAlign: 'center',
     lineHeight: 1.6,
   },
@@ -149,51 +388,17 @@ const styles: Record<string, React.CSSProperties> = {
   },
   exampleTitle: {
     fontSize: 13,
-    color: '#9CA3AF',
+    color: '#B0B8C1',
     marginBottom: 4,
   },
   exampleBtn: {
-    padding: '10px 20px',
-    border: '1px solid #E5E7EB',
+    padding: '10px 24px',
+    border: '1px solid #E5E8EB',
     borderRadius: 10,
     backgroundColor: 'white',
-    fontSize: 14,
-    color: '#374151',
+    fontSize: 15,
+    color: '#4E5968',
     cursor: 'pointer',
-  },
-  results: {
-    paddingBottom: 20,
-  },
-  registryCard: {
-    margin: '12px 20px 0',
-    padding: 20,
-    backgroundColor: 'white',
-    borderRadius: 16,
-    boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-  },
-  registryTitle: {
-    margin: 0,
-    fontSize: 17,
-    fontWeight: 700,
-    color: '#111827',
-  },
-  registryDesc: {
-    marginTop: 8,
-    fontSize: 14,
-    color: '#6B7280',
-    lineHeight: 1.5,
-  },
-  registryBtn: {
-    marginTop: 12,
-    width: '100%',
-    padding: 12,
-    border: '1px solid #E5E7EB',
-    borderRadius: 10,
-    backgroundColor: 'white',
-    fontSize: 14,
-    color: '#2563EB',
-    fontWeight: 600,
-    cursor: 'pointer',
-    textAlign: 'center',
+    boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
   },
 };
