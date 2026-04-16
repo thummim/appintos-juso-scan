@@ -174,6 +174,9 @@ export interface PopulationTimeSlot {
   population: number;
   maleRatio: number;
   dominantAge: string;
+  /** Male count per 10-year age bucket: [0-9, 10-19, 20-29, 30-39, 40-49, 50-59, 60-69, 70+] */
+  maleByAge: number[];
+  femaleByAge: number[];
 }
 
 export interface CommercialReport {
@@ -188,6 +191,7 @@ export interface CommercialReport {
   sclsCounts: Record<string, number>; // indsSclsCd → count
   populationData?: PopulationTimeSlot[];
   isRealPopulation?: boolean; // true if from Seoul API, false if estimated
+  populationDongName?: string; // 행정동 the population data was fetched for
 }
 
 export interface CompetitorStore {

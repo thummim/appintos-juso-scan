@@ -67,10 +67,20 @@ export function CommercialAuctionList({ sido, sigungu, emdNm }: Props) {
     return () => { cancelled = true; };
   }, [sido, sigungu]);
 
+  // Keep only commercial/mixed-use buildings — drop 주거용건물, 토지, 산업용
+  const commercialOnly = useMemo(
+    () =>
+      items.filter((it) => {
+        const m = it.cltrUsgMclsCtgrNm || '';
+        return m === '상가용및업무용건물' || m === '용도복합용건물';
+      }),
+    [items],
+  );
+
   const filtered = useMemo(() => {
-    if (filterMode === 'all' || !emdNm) return items;
-    return items.filter((item) => item.lctnEmdNm?.includes(emdNm));
-  }, [items, filterMode, emdNm]);
+    if (filterMode === 'all' || !emdNm) return commercialOnly;
+    return commercialOnly.filter((item) => item.lctnEmdNm?.includes(emdNm));
+  }, [commercialOnly, filterMode, emdNm]);
 
   // Status badge color
   const statusColor = (status: string): React.CSSProperties => {
@@ -101,7 +111,9 @@ export function CommercialAuctionList({ sido, sigungu, emdNm }: Props) {
   return (
     <div style={styles.section}>
       <h3 style={styles.title}>온비드 공매 부동산</h3>
-      <p style={styles.subtitle}>{sido} {sigungu} 압류재산 매각 (전자입찰)</p>
+      <p style={styles.subtitle}>
+        {sido} {sigungu} 상가·업무용 압류재산 매각 (전자입찰)
+      </p>
 
       {/* Filter toggle */}
       <div style={styles.filterRow}>
@@ -226,6 +238,13 @@ export function CommercialAuctionList({ sido, sigungu, emdNm }: Props) {
           </div>
         )}
       </div>
+      <p style={styles.sourceFooter}>
+        데이터 출처 · 한국자산관리공사 온비드 공매정보 (data.go.kr)
+      </p>
+      <p style={styles.disclaimerFooter}>
+        공공데이터 원본을 가공 없이 표시합니다. 입찰 참여 전 온비드
+        (www.onbid.co.kr)에서 원본 공고문 확인이 필요합니다.
+      </p>
     </div>
   );
 }
@@ -442,5 +461,17 @@ const styles: Record<string, React.CSSProperties> = {
     textAlign: 'center',
     fontSize: 14,
     color: '#B0B8C1',
+  },
+  sourceFooter: {
+    margin: '20px 0 4px',
+    fontSize: 11,
+    color: '#8B95A1',
+    lineHeight: 1.5,
+  },
+  disclaimerFooter: {
+    margin: 0,
+    fontSize: 11,
+    color: '#B0B8C1',
+    lineHeight: 1.6,
   },
 };

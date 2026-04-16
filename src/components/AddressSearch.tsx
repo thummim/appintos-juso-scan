@@ -124,13 +124,6 @@ export function AddressSearch({ onSelect, loading }: AddressSearchProps) {
           />
           {searching && <span style={styles.spinner}>...</span>}
         </div>
-        <button
-          type="submit"
-          style={styles.button}
-          disabled={loading || query.trim().length < 2}
-        >
-          {loading ? '조회중...' : '조회'}
-        </button>
       </form>
 
       <AnimatePresence>
@@ -171,12 +164,12 @@ export function AddressSearch({ onSelect, loading }: AddressSearchProps) {
 const styles: Record<string, React.CSSProperties> = {
   wrapper: {
     position: 'relative',
-    padding: '0 24px',
+    padding: '0 0 0 24px',
   },
   form: {
     display: 'flex',
-    gap: 8,
-    paddingTop: 16,
+    alignItems: 'center',
+    gap: 6,
   },
   inputWrap: {
     flex: 1,
@@ -193,12 +186,14 @@ const styles: Record<string, React.CSSProperties> = {
   },
   input: {
     width: '100%',
-    padding: '12px 12px 12px 40px',
-    borderRadius: 12,
+    height: 38,
+    padding: '0 12px 0 38px',
+    borderRadius: 10,
     border: '1px solid #E5E8EB',
-    fontSize: 15,
+    fontSize: 14,
     outline: 'none',
     backgroundColor: '#F4F4F4',
+    boxSizing: 'border-box' as const,
   },
   spinner: {
     position: 'absolute',
@@ -221,7 +216,7 @@ const styles: Record<string, React.CSSProperties> = {
     position: 'absolute',
     top: 64,
     left: 24,
-    right: 24,
+    right: 0,
     backgroundColor: 'white',
     borderRadius: 16,
     border: '1px solid #E5E8EB',

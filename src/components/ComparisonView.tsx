@@ -23,30 +23,6 @@ function getOfficeCount(report: CommercialReport): number {
   return m1 + n1;
 }
 
-// Simple suitability score (same logic as CommercialAnalysis)
-function calcScore(report: CommercialReport): number {
-  const total = report.totalStoreCount || 1;
-  let densityScore: number;
-  if (total < 50) densityScore = 30;
-  else if (total < 200) densityScore = 60;
-  else if (total <= 600) densityScore = 90;
-  else if (total <= 1000) densityScore = 60;
-  else densityScore = 35;
-
-  const foodRatio = getFoodRatio(report) / 100;
-  const foodScore = foodRatio < 0.2 ? 85 : foodRatio < 0.35 ? 75 : foodRatio < 0.5 ? 50 : 30;
-
-  const healthCount = report.categoryBreakdown.find((c) => c.code === 'Q1')?.count || 0;
-  const retailCount = report.categoryBreakdown.find((c) => c.code === 'G2')?.count || 0;
-  const infraCount = healthCount + retailCount;
-  const infraScore = infraCount >= 100 ? 90 : infraCount >= 30 ? 70 : infraCount >= 10 ? 50 : 30;
-
-  const officeVal = getOfficeCount(report);
-  const officeScore = officeVal >= 40 ? 90 : officeVal >= 15 ? 70 : officeVal >= 5 ? 50 : 35;
-
-  return Math.round(densityScore * 0.3 + foodScore * 0.25 + infraScore * 0.2 + officeScore * 0.25);
-}
-
 type Winner = 'A' | 'B' | 'tie';
 
 interface MetricRow {
@@ -57,8 +33,6 @@ interface MetricRow {
 }
 
 export function ComparisonView({ reportA, reportB, labelA, labelB }: ComparisonViewProps) {
-  const scoreA = calcScore(reportA);
-  const scoreB = calcScore(reportB);
   const foodA = getFoodRatio(reportA);
   const foodB = getFoodRatio(reportB);
   const officeA = getOfficeCount(reportA);
@@ -73,16 +47,10 @@ export function ComparisonView({ reportA, reportB, labelA, labelB }: ComparisonV
         : reportA.totalStoreCount < reportB.totalStoreCount ? 'B' : 'tie',
     },
     {
-      label: '창업 적합도',
-      valueA: `${scoreA}점`,
-      valueB: `${scoreB}점`,
-      winner: scoreA > scoreB ? 'A' : scoreA < scoreB ? 'B' : 'tie',
-    },
-    {
       label: '음식점 비율',
       valueA: `${foodA.toFixed(1)}%`,
       valueB: `${foodB.toFixed(1)}%`,
-      // Lower food ratio = better (less saturated)
+      // Lower food ratio = less saturated, counted as A's advantage in badge
       winner: foodA < foodB ? 'A' : foodA > foodB ? 'B' : 'tie',
     },
     {

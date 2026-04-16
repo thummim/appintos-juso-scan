@@ -147,6 +147,11 @@ async function fetchSeoulPopulation(
   adongCd: string,
 ): Promise<PopulationTimeSlot[] | null> {
   // Try recent dates (go back up to 14 days to find available data)
+  // SPOP_LOCAL_RESD_DONG positional filter columns: STDR_DE_ID, TMZON_PD_SE,
+  // ADSTRD_CODE_SE. The API does not accept wildcards, so we must enumerate
+  // the 6 time zones per request.
+  const TIME_ZONES = ['00', '06', '11', '14', '17', '21'];
+
   const today = new Date();
   for (let offset = 3; offset <= 14; offset++) {
     const d = new Date(today);
@@ -154,39 +159,51 @@ async function fetchSeoulPopulation(
     const dateStr = d.toISOString().slice(0, 10).replace(/-/g, '');
 
     try {
-      const res = await fetch(
-        `${SEOUL_BASE}/${SEOUL_API_KEY}/json/SPOP_LOCAL_RESD_DONG/1/10/${dateStr}/${adongCd}`,
-        { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
+      const results = await Promise.all(
+        TIME_ZONES.map((tz) =>
+          fetch(
+            `${SEOUL_BASE}/${SEOUL_API_KEY}/json/SPOP_LOCAL_RESD_DONG/1/1/${dateStr}/${tz}/${adongCd}`,
+            { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
+          )
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null),
+        ),
       );
-      if (!res.ok) continue;
-      const data = await res.json();
-      const rows: SeoulPopRow[] = data?.SPOP_LOCAL_RESD_DONG?.row;
-      if (!rows || rows.length === 0) continue;
+      const rows: SeoulPopRow[] = results
+        .flatMap(
+          (data) =>
+            (data?.SPOP_LOCAL_RESD_DONG?.row as SeoulPopRow[] | undefined) ?? [],
+        );
+      if (rows.length === 0) continue;
 
-      // Aggregate by time zone. Real API has MALE_F*_LVPOP_CO and FEMALE_F*_LVPOP_CO buckets;
-      // we roll them up into a male total, a female total, and 8 ten-year age groups.
-      const slotMap = new Map<
-        string,
-        { total: number; male: number; female: number; ages: number[] }
-      >();
+      // Aggregate by time zone. Real API has MALE_F*_LVPOP_CO and FEMALE_F*_LVPOP_CO
+      // 5-year buckets — roll into 8 ten-year groups so the UI stays readable.
+      interface SlotAgg {
+        total: number;
+        male: number;
+        female: number;
+        maleByAge: number[];
+        femaleByAge: number[];
+      }
+      const slotMap = new Map<string, SlotAgg>();
       for (const r of rows) {
         const tz = r.TMZON_PD_SE;
-        const existing = slotMap.get(tz) || {
+        const existing: SlotAgg = slotMap.get(tz) || {
           total: 0,
           male: 0,
           female: 0,
-          ages: [0, 0, 0, 0, 0, 0, 0, 0],
+          maleByAge: [0, 0, 0, 0, 0, 0, 0, 0],
+          femaleByAge: [0, 0, 0, 0, 0, 0, 0, 0],
         };
         existing.total += parseFloat(r.TOT_LVPOP_CO) || 0;
 
         for (const [suffix, ageIdx] of Object.entries(AGE_BUCKET_INDEX)) {
-          const maleKey = `MALE_${suffix}_LVPOP_CO`;
-          const femaleKey = `FEMALE_${suffix}_LVPOP_CO`;
-          const m = parseFloat(r[maleKey] || '0') || 0;
-          const f = parseFloat(r[femaleKey] || '0') || 0;
+          const m = parseFloat(r[`MALE_${suffix}_LVPOP_CO`] || '0') || 0;
+          const f = parseFloat(r[`FEMALE_${suffix}_LVPOP_CO`] || '0') || 0;
           existing.male += m;
           existing.female += f;
-          existing.ages[ageIdx] += m + f;
+          existing.maleByAge[ageIdx] += m;
+          existing.femaleByAge[ageIdx] += f;
         }
         slotMap.set(tz, existing);
       }
@@ -203,12 +220,15 @@ async function fetchSeoulPopulation(
           const s = slotMap.get(tz)!;
           const totalPeople = s.male + s.female || 1;
           const maleRatio = Math.round((s.male / totalPeople) * 100);
-          const maxAgeIdx = s.ages.indexOf(Math.max(...s.ages));
+          const totalByAge = s.maleByAge.map((m, i) => m + s.femaleByAge[i]);
+          const maxAgeIdx = totalByAge.indexOf(Math.max(...totalByAge));
           return {
             time: TIME_ZONE_LABELS[tz] || tz,
             population: Math.round(s.total),
             maleRatio,
             dominantAge: AGE_LABELS[maxAgeIdx] || '',
+            maleByAge: s.maleByAge.map(Math.round),
+            femaleByAge: s.femaleByAge.map(Math.round),
           };
         });
 
@@ -451,16 +471,27 @@ export async function buildCommercialReport(
   const insights = analyzeAreaInsights(lclsCounts, totalCount);
 
   // Real Seoul 생활인구 requires a 행정동 code. juso returns 법정동, but sbiz
-  // store items carry the matching 행정동 code.
-  const firstItem = sampleItems[0];
-  const sampleAdongCd = firstItem?.adongCd;
+  // store items carry the matching 행정동. Use the most common 행정동 across
+  // the sample to pick the most representative one — for border locations
+  // like 강남역 the first store can fall outside the user-searched dong.
+  const adongTally = new Map<string, { cd: string; nm: string; count: number }>();
+  for (const it of sampleItems) {
+    if (!it.adongCd) continue;
+    const entry = adongTally.get(it.adongCd);
+    if (entry) entry.count += 1;
+    else adongTally.set(it.adongCd, { cd: it.adongCd, nm: it.adongNm || '', count: 1 });
+  }
+  const representative = [...adongTally.values()].sort(
+    (a, b) => b.count - a.count,
+  )[0];
   const isSeoul =
-    firstItem?.ctprvnCd === '11' || (admCd?.startsWith('11') ?? false);
+    sampleItems[0]?.ctprvnCd === '11' || (admCd?.startsWith('11') ?? false);
   const populationData =
-    isSeoul && sampleAdongCd
-      ? (await fetchSeoulPopulation(sampleAdongCd)) ?? undefined
+    isSeoul && representative
+      ? (await fetchSeoulPopulation(representative.cd)) ?? undefined
       : undefined;
   const isRealPopulation = !!populationData?.length;
+  const populationDongName = isRealPopulation ? representative?.nm : undefined;
 
   return {
     dongName,
@@ -474,6 +505,7 @@ export async function buildCommercialReport(
     sclsCounts,
     populationData,
     isRealPopulation,
+    populationDongName,
   };
 }
 

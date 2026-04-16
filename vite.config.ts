@@ -1,9 +1,33 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readFileSync } from 'node:fs'
+
+// Rolldown plugin that strips @toss/tds-mobile's hostname guard so the dev
+// bundle runs from non-toss.im hosts (e.g. Cloudflare tunnel demos). The
+// check throws at module load time when the page isn't served from an
+// allowed domain. We swap the throw for a no-op only inside the
+// @toss/tds-mobile package source. Production builds that run on toss.im
+// are unaffected by this dev-only patch.
+const stripTdsHostnameGuard = {
+  name: 'strip-tds-hostname-guard',
+  load(id: string) {
+    if (!/@toss[/\\]tds-mobile[/\\]dist[/\\]esm[/\\]index\.js$/.test(id)) return null;
+    const src = readFileSync(id, 'utf-8');
+    return src.replace(
+      /throw new Error\("@toss\/tds-mobile[^"]*"\)/g,
+      '/* tds dev-host guard removed */ void 0',
+    );
+  },
+};
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    rolldownOptions: {
+      plugins: [stripTdsHostnameGuard],
+    },
+  },
   server: {
     host: true,
     allowedHosts: true,

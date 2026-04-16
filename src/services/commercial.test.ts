@@ -72,6 +72,32 @@ function emptyZoneResponse() {
   } as Response;
 }
 
+// Helper: Seoul population row for one time zone
+function seoulPopResponse(tz: string, adongCd: string, tot = 5000) {
+  return {
+    ok: true,
+    json: () =>
+      Promise.resolve({
+        SPOP_LOCAL_RESD_DONG: {
+          row: [
+            {
+              STDR_DE_ID: '20260410',
+              TMZON_PD_SE: tz,
+              ADSTRD_CODE_SE: adongCd,
+              TOT_LVPOP_CO: String(tot),
+              MALE_F20T24_LVPOP_CO: '400',
+              MALE_F25T29_LVPOP_CO: '400',
+              MALE_F30T34_LVPOP_CO: '300',
+              FEMALE_F20T24_LVPOP_CO: '400',
+              FEMALE_F25T29_LVPOP_CO: '350',
+              FEMALE_F30T34_LVPOP_CO: '300',
+            },
+          ],
+        },
+      }),
+  } as Response;
+}
+
 describe('commercial service', () => {
   beforeEach(() => {
     vi.resetModules();
@@ -224,67 +250,20 @@ describe('commercial service', () => {
 
       const mockFetch = vi.mocked(fetch);
 
-      // geocode (Nominatim) — admCd is now passed as parameter to buildCommercialReport
       mockFetch.mockResolvedValueOnce(geoResponse('126.95', '37.49'));
-
-      // total + zones + 10 categories
       mockFetch.mockResolvedValueOnce(countResponse(50));
       mockFetch.mockResolvedValueOnce(emptyZoneResponse());
-      for (let i = 0; i < 10; i++) {
-        mockFetch.mockResolvedValueOnce(countResponse(5));
-      }
 
-      // Seoul population API calls (tries multiple dates)
-      // Return 404 for first, success for second
-      mockFetch.mockResolvedValueOnce({
-        ok: true,
-        json: () =>
-          Promise.resolve({
-            SPOP_LOCAL_RESD_DONG: {
-              row: [
-                {
-                  STDR_DE_ID: '20260328',
-                  TMZON_PD_SE: '11',
-                  ADSTRD_CODE_SE: '11590101',
-                  TOT_LVPOP_CO: '5000',
-                  MALE_F0T9_LVPOP_CO: '50',
-                  MALE_F10T14_LVPOP_CO: '50',
-                  MALE_F15T19_LVPOP_CO: '50',
-                  MALE_F20T24_LVPOP_CO: '400',
-                  MALE_F25T29_LVPOP_CO: '400',
-                  MALE_F30T34_LVPOP_CO: '300',
-                  MALE_F35T39_LVPOP_CO: '200',
-                  MALE_F40T44_LVPOP_CO: '200',
-                  MALE_F45T49_LVPOP_CO: '200',
-                  MALE_F50T54_LVPOP_CO: '150',
-                  MALE_F55T59_LVPOP_CO: '150',
-                  MALE_F60T64_LVPOP_CO: '150',
-                  MALE_F65T69_LVPOP_CO: '100',
-                  MALE_F70T74_LVPOP_CO: '100',
-                  FEMALE_F0T9_LVPOP_CO: '50',
-                  FEMALE_F10T14_LVPOP_CO: '50',
-                  FEMALE_F15T19_LVPOP_CO: '100',
-                  FEMALE_F20T24_LVPOP_CO: '350',
-                  FEMALE_F25T29_LVPOP_CO: '400',
-                  FEMALE_F30T34_LVPOP_CO: '300',
-                  FEMALE_F35T39_LVPOP_CO: '200',
-                  FEMALE_F40T44_LVPOP_CO: '200',
-                  FEMALE_F45T49_LVPOP_CO: '200',
-                  FEMALE_F50T54_LVPOP_CO: '150',
-                  FEMALE_F55T59_LVPOP_CO: '150',
-                  FEMALE_F60T64_LVPOP_CO: '150',
-                  FEMALE_F65T69_LVPOP_CO: '100',
-                  FEMALE_F70T74_LVPOP_CO: '100',
-                },
-              ],
-            },
-          }),
-      } as Response);
+      // Seoul pop: 6 parallel fetches (one per TMZON_PD_SE)
+      const tzs = ['00', '06', '11', '14', '17', '21'];
+      for (const tz of tzs) {
+        mockFetch.mockResolvedValueOnce(seoulPopResponse(tz, '11590101'));
+      }
 
       const report = await buildCommercialReport('서울 동작구 상도로 369', '상도동', '1159010100');
       expect(report.isRealPopulation).toBe(true);
       expect(report.populationData).toBeDefined();
-      expect(report.populationData!.length).toBeGreaterThan(0);
+      expect(report.populationData!.length).toBe(6);
     });
 
     it('uses sample store adongCd (not juso admCd) for Seoul population lookup', async () => {
@@ -316,32 +295,21 @@ describe('commercial service', () => {
 
       mockFetch.mockResolvedValueOnce(emptyZoneResponse());
 
-      // Seoul population — must see adongCd '11680640' in the URL
-      let seoulUrl = '';
-      mockFetch.mockImplementationOnce(async (input: RequestInfo | URL) => {
-        seoulUrl = String(input);
-        return {
-          ok: true,
-          json: async () => ({
-            SPOP_LOCAL_RESD_DONG: {
-              row: [
-                {
-                  STDR_DE_ID: '20260328',
-                  TMZON_PD_SE: '11',
-                  ADSTRD_CODE_SE: '11680640',
-                  TOT_LVPOP_CO: '5000',
-                  MALE_F20T24_LVPOP_CO: '100',
-                  FEMALE_F20T24_LVPOP_CO: '100',
-                },
-              ],
-            },
-          }),
-        } as Response;
+      // Seoul population — capture every fetch URL. Every one must contain
+      // sample's adongCd '11680640' and none may contain juso's admCd prefix.
+      const seoulUrls: string[] = [];
+      mockFetch.mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        seoulUrls.push(url);
+        return seoulPopResponse(url.match(/\/(\d{2})\/11680640/)?.[1] ?? '11', '11680640');
       });
 
       await buildCommercialReport('서울 강남구 강남대로 396', '역삼동', '1168010100');
-      expect(seoulUrl).toContain('11680640');
-      expect(seoulUrl).not.toContain('11680101');
+      expect(seoulUrls.length).toBe(6);
+      for (const url of seoulUrls) {
+        expect(url).toContain('11680640');
+        expect(url).not.toContain('1168010100');
+      }
     });
   });
 

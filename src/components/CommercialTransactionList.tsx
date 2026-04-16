@@ -318,7 +318,8 @@ export function CommercialTransactionList({ lawdCd, emdNm, jibun }: Props) {
             const amount = parsePrice(item.dealAmount);
             const area = parseFloat(item.buildingAr) || 0;
             const pyeong = toPyeong(area);
-            const pricePerPyeong = pyeong > 0 ? Math.round(amount / pyeong) : 0;
+            const pyeongNum = parseFloat(pyeong);
+            const pricePerPyeong = pyeongNum > 0 ? Math.round(amount / pyeongNum) : 0;
             const cancelled = !!item.cdealDay?.trim();
             const exact = isExactMatch(item);
             return (
@@ -389,6 +390,13 @@ export function CommercialTransactionList({ lawdCd, emdNm, jibun }: Props) {
           </div>
         )}
       </div>
+      <p style={styles.sourceFooter}>
+        데이터 출처 · 국토교통부 상업업무용 부동산 매매 실거래가
+      </p>
+      <p style={styles.disclaimerFooter}>
+        공공데이터 원본을 가공 없이 표시합니다. 신고일 기준 정보이며, 실제
+        거래 상황과 다를 수 있습니다.
+      </p>
     </div>
   );
 }
@@ -597,6 +605,18 @@ const styles: Record<string, React.CSSProperties> = {
     textAlign: 'center',
     fontSize: 14,
     color: '#9CA3AF',
+  },
+  sourceFooter: {
+    margin: '20px 0 4px',
+    fontSize: 11,
+    color: '#8B95A1',
+    lineHeight: 1.5,
+  },
+  disclaimerFooter: {
+    margin: 0,
+    fontSize: 11,
+    color: '#B0B8C1',
+    lineHeight: 1.6,
   },
   errorBox: {
     marginTop: 16,

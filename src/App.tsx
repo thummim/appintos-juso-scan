@@ -1,5 +1,6 @@
-import { lazy, Suspense, useState, useCallback } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Button } from '@toss/tds-mobile';
 import { AddressSearch } from './components/AddressSearch';
 import { ComparisonView } from './components/ComparisonView';
 import { TabView } from './components/TabView';
@@ -7,6 +8,12 @@ import { usePropertySearch } from './hooks/usePropertySearch';
 import { useCommercialAnalysis } from './hooks/useCommercialAnalysis';
 import { searchAddresses } from './services/address';
 import type { AddressSearchResult } from './services/types';
+import {
+  loadHistory,
+  addHistory,
+  removeHistory,
+  type HistoryEntry,
+} from './utils/searchHistory';
 
 const CommercialAnalysis = lazy(() =>
   import('./components/CommercialAnalysis').then((m) => ({ default: m.CommercialAnalysis })),
@@ -14,9 +21,8 @@ const CommercialAnalysis = lazy(() =>
 const CommercialTransactionList = lazy(() =>
   import('./components/CommercialTransactionList').then((m) => ({ default: m.CommercialTransactionList })),
 );
-const CommercialAuctionList = lazy(() =>
-  import('./components/CommercialAuctionList').then((m) => ({ default: m.CommercialAuctionList })),
-);
+// CommercialAuctionList import removed — 공매 탭 1차 출시 제외.
+// 컴포넌트 소스는 src/components/CommercialAuctionList.tsx에 남아있음.
 
 // Wrapper to use the commercial analysis hook for comparison
 function ComparisonLoader({
@@ -61,12 +67,68 @@ export default function App() {
   const [compareMode, setCompareMode] = useState(false);
   const [compareAddrA, setCompareAddrA] = useState<AddressSearchResult | null>(null);
   const [compareAddrB, setCompareAddrB] = useState<AddressSearchResult | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [pendingAddr, setPendingAddr] = useState<AddressSearchResult | null>(null);
+  const [prefetching, setPrefetching] = useState(false);
+
+  useEffect(() => {
+    setHistory(loadHistory());
+  }, []);
+
+  // Prefetch: start heavy API calls in background when user selects address
+  const handleAddressSelect = useCallback(
+    (addr: AddressSearchResult) => {
+      addHistory(addr);
+      setHistory(loadHistory());
+      setPendingAddr(addr);
+      setPrefetching(true);
+
+      // Fire buildCommercialReport in background. Its sub-calls cache
+      // results in apiCache + sessionStorage. When CommercialAnalysis
+      // renders after 조회 click, useCommercialAnalysis will hit the
+      // warm cache and display instantly.
+      import('./services/commercial').then(({ buildCommercialReport }) => {
+        buildCommercialReport(
+          addr.roadAddr,
+          addr.emdNm,
+          addr.admCd,
+          500,
+          addr.bdNm,
+          addr.sggNm,
+        ).finally(() => setPrefetching(false));
+      });
+    },
+    [],
+  );
+
+  // Confirm: show report using prefetched data
+  const confirmSearch = useCallback(() => {
+    if (!pendingAddr) return;
+    search(pendingAddr);
+    setPendingAddr(null);
+  }, [pendingAddr, search]);
+
+  // Direct search (from history/examples) — select + confirm in one step
+  const searchDirect = useCallback(
+    (addr: AddressSearchResult) => {
+      addHistory(addr);
+      setHistory(loadHistory());
+      search(addr);
+      setPendingAddr(null);
+    },
+    [search],
+  );
+
+  const removeFromHistory = useCallback((roadAddr: string) => {
+    removeHistory(roadAddr);
+    setHistory(loadHistory());
+  }, []);
 
   const handleExampleSearch = async (keyword: string) => {
     try {
       const results = await searchAddresses(keyword);
       if (results.length > 0) {
-        search(results[0]);
+        searchDirect(results[0]);
       }
     } catch {
       // Silently ignore — user can retry manually
@@ -96,19 +158,39 @@ export default function App() {
       {!compareMode ? (
         <div style={styles.searchRow}>
           <div style={{ flex: 1 }}>
-            <AddressSearch onSelect={search} loading={loading} />
+            <AddressSearch onSelect={handleAddressSelect} loading={loading} />
           </div>
           <div style={styles.searchBtns}>
-            <button
-              style={styles.compareBtn}
-              onClick={() => { reset(); setCompareMode(true); }}
-            >
-              비교
-            </button>
-            {report && (
-              <button style={styles.resetBtn} onClick={reset}>
+            {report ? (
+              <Button
+                size="medium"
+                color="dark"
+                variant="weak"
+                onClick={() => { reset(); setPendingAddr(null); }}
+              >
                 새 검색
-              </button>
+              </Button>
+            ) : (
+              <>
+                <Button
+                  size="medium"
+                  color="primary"
+                  variant="fill"
+                  loading={prefetching}
+                  disabled={!pendingAddr && !prefetching}
+                  onClick={confirmSearch}
+                >
+                  조회
+                </Button>
+                <Button
+                  size="medium"
+                  color="dark"
+                  variant="fill"
+                  onClick={() => { reset(); setPendingAddr(null); setCompareMode(true); }}
+                >
+                  비교
+                </Button>
+              </>
             )}
           </div>
         </div>
@@ -130,9 +212,15 @@ export default function App() {
               )}
             </div>
           </div>
-          <button style={styles.resetBtn} onClick={exitCompareMode}>
+          <Button
+            size="medium"
+            color="dark"
+            variant="weak"
+            display="full"
+            onClick={exitCompareMode}
+          >
             비교 종료
-          </button>
+          </Button>
         </div>
       )}
 
@@ -176,20 +264,49 @@ export default function App() {
           <p style={styles.emptyText}>
             주소를 입력하면 상권을 분석해드립니다
           </p>
+
+          {history.length > 0 && (
+            <div style={styles.historySection}>
+              <p style={styles.historyTitle}>최근 검색</p>
+              {history.map((h) => (
+                <div key={h.roadAddr} style={styles.historyRow}>
+                  <button
+                    style={styles.historyBtn}
+                    onClick={() => searchDirect(h.addr)}
+                  >
+                    <span style={styles.historyAddr}>{h.roadAddr}</span>
+                    {h.bdNm && <span style={styles.historyBdNm}>{h.bdNm}</span>}
+                  </button>
+                  <button
+                    style={styles.historyRemove}
+                    onClick={() => removeFromHistory(h.roadAddr)}
+                    aria-label="기록 삭제"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div style={styles.examples}>
             <p style={styles.exampleTitle}>예시 검색어</p>
             {['강남역', '홍대입구', '서울 동작구 상도로 369'].map((ex, i) => (
-              <motion.button
+              <motion.div
                 key={ex}
-                style={styles.exampleBtn}
-                onClick={() => handleExampleSearch(ex)}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.2 + i * 0.1 }}
-                whileTap={{ scale: 0.97 }}
               >
-                {ex}
-              </motion.button>
+                <Button
+                  size="medium"
+                  color="dark"
+                  variant="weak"
+                  onClick={() => handleExampleSearch(ex)}
+                >
+                  {ex}
+                </Button>
+              </motion.div>
             ))}
           </div>
         </motion.div>
@@ -232,19 +349,8 @@ export default function App() {
                     </Suspense>
                   ),
                 },
-                {
-                  key: 'auction',
-                  label: '공매',
-                  content: (
-                    <Suspense fallback={<div style={{ padding: 20, textAlign: 'center', color: '#B0B8C1' }}>공매 정보 로딩 중...</div>}>
-                      <CommercialAuctionList
-                        sido={report.address.sido}
-                        sigungu={report.address.sigungu}
-                        emdNm={report.address.dong}
-                      />
-                    </Suspense>
-                  ),
-                },
+                // 공매 탭 — 1차 출시 시 제외. 동일 물건의 재공매 회차가 중복 표시되는
+                // API 응답 특성 때문에 ltnoPnu 기반 그룹핑 재작업 후 재도입 예정.
               ]}
             />
             <div style={{ height: 40 }} />
@@ -281,17 +387,17 @@ const styles: Record<string, React.CSSProperties> = {
   },
   searchRow: {
     display: 'flex',
-    alignItems: 'flex-start',
-    gap: 8,
+    alignItems: 'center',
+    gap: 6,
     backgroundColor: 'white',
-    paddingRight: 24,
+    paddingRight: 16,
+    paddingTop: 8,
     paddingBottom: 12,
     borderBottom: '1px solid #E5E8EB',
   },
   searchBtns: {
     display: 'flex',
-    gap: 6,
-    marginTop: 16,
+    gap: 4,
     flexShrink: 0,
   },
   compareBtn: {
@@ -378,6 +484,56 @@ const styles: Record<string, React.CSSProperties> = {
     color: '#8B95A1',
     textAlign: 'center',
     lineHeight: 1.6,
+  },
+  historySection: {
+    marginTop: 28,
+    width: '100%',
+    maxWidth: 360,
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: 6,
+  },
+  historyTitle: {
+    fontSize: 13,
+    color: '#B0B8C1',
+    marginBottom: 6,
+    alignSelf: 'flex-start' as const,
+  },
+  historyRow: {
+    display: 'flex',
+    alignItems: 'stretch',
+    gap: 4,
+  },
+  historyBtn: {
+    flex: 1,
+    display: 'flex',
+    flexDirection: 'column' as const,
+    alignItems: 'flex-start' as const,
+    padding: '10px 14px',
+    border: '1px solid #E5E8EB',
+    borderRadius: 10,
+    backgroundColor: 'white',
+    cursor: 'pointer',
+    textAlign: 'left' as const,
+    gap: 2,
+  },
+  historyAddr: {
+    fontSize: 14,
+    color: '#191F28',
+    fontWeight: 500,
+  },
+  historyBdNm: {
+    fontSize: 11,
+    color: '#8B95A1',
+  },
+  historyRemove: {
+    width: 36,
+    border: '1px solid #E5E8EB',
+    borderRadius: 10,
+    backgroundColor: 'white',
+    color: '#B0B8C1',
+    fontSize: 18,
+    cursor: 'pointer',
   },
   examples: {
     marginTop: 32,

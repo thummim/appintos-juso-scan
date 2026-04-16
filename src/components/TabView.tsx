@@ -1,73 +1,42 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Tab } from '@toss/tds-mobile';
 
-interface Tab {
+interface TabItem {
   key: string;
   label: string;
   content: React.ReactNode;
 }
 
 interface TabViewProps {
-  tabs: Tab[];
+  tabs: TabItem[];
 }
 
 export function TabView({ tabs }: TabViewProps) {
-  const [activeKey, setActiveKey] = useState(tabs[0]?.key);
-  const [indicatorStyle, setIndicatorStyle] = useState({ left: 0, width: 0 });
-  const tabRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
-  const barRef = useRef<HTMLDivElement>(null);
-
-  const activeTab = tabs.find((t) => t.key === activeKey);
+  const [selectedIndex, setSelectedIndex] = useState(0);
 
   // Reset to first tab when tabs change (new search result)
   const tabKeys = tabs.map((t) => t.key).join(',');
   useEffect(() => {
-    setActiveKey(tabs[0]?.key);
-  }, [tabKeys]); // eslint-disable-line react-hooks/exhaustive-deps
+    setSelectedIndex(0);
+  }, [tabKeys]);
 
-  useEffect(() => {
-    const el = tabRefs.current.get(activeKey);
-    const bar = barRef.current;
-    if (el && bar) {
-      const barRect = bar.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      setIndicatorStyle({
-        left: elRect.left - barRect.left,
-        width: elRect.width,
-      });
-    }
-  }, [activeKey]);
+  const activeTab = tabs[selectedIndex];
 
   return (
     <div>
-      <div ref={barRef} style={styles.tabBar}>
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            ref={(el) => {
-              if (el) tabRefs.current.set(tab.key, el);
-            }}
-            style={{
-              ...styles.tabBtn,
-              color: tab.key === activeKey ? '#191F28' : '#B0B8C1',
-            }}
-            onClick={() => setActiveKey(tab.key)}
-          >
-            {tab.label}
-          </button>
-        ))}
-        <motion.div
-          style={styles.indicator}
-          animate={{
-            left: indicatorStyle.left,
-            width: indicatorStyle.width,
-          }}
-          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-        />
+      <div style={styles.tabBarWrap}>
+        <Tab size="large" onChange={(index) => setSelectedIndex(index)}>
+          {tabs.map((tab, i) => (
+            <Tab.Item key={tab.key} selected={selectedIndex === i}>
+              {tab.label}
+            </Tab.Item>
+          ))}
+        </Tab>
       </div>
       <AnimatePresence mode="wait">
         <motion.div
-          key={activeKey}
+          key={activeTab?.key}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
@@ -82,32 +51,8 @@ export function TabView({ tabs }: TabViewProps) {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  tabBar: {
-    position: 'relative',
-    display: 'flex',
-    gap: 4,
+  tabBarWrap: {
     padding: '12px 24px 0',
-    overflowX: 'auto',
-  },
-  tabBtn: {
-    flex: 1,
-    padding: '10px 2px 12px',
-    border: 'none',
-    borderBottom: '2px solid transparent',
-    backgroundColor: 'transparent',
-    fontSize: 13,
-    fontWeight: 600,
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-    transition: 'color 0.2s',
-    minWidth: 0,
-  },
-  indicator: {
-    position: 'absolute',
-    bottom: 0,
-    height: 2,
-    backgroundColor: '#191F28',
-    borderRadius: 1,
   },
   tabContent: {
     minHeight: 200,

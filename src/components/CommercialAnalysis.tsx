@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { motion } from 'motion/react';
+import { Button, useBottomSheet } from '@toss/tds-mobile';
 import { useCommercialAnalysis } from '../hooks/useCommercialAnalysis';
 import { fetchStoreListInRadius } from '../services/commercial';
 import { CategoryPicker } from './CategoryPicker';
 import { CompetitionCard } from './CompetitionCard';
+import { PopulationDetail } from './PopulationDetail';
 import type { SbizStoreItem } from '../services/types';
 
 const CHART_COLORS = [
@@ -37,6 +39,20 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
   const [storeListLoading, setStoreListLoading] = useState(false);
   const [showStoreList, setShowStoreList] = useState(false);
   const competitionRef = useRef<HTMLDivElement>(null);
+  const { open: openBottomSheet } = useBottomSheet();
+
+  const openPopulationDetail = () => {
+    if (!report?.populationData?.length) return;
+    openBottomSheet({
+      header: '시간대별 유동인구 자세히 보기',
+      children: (
+        <PopulationDetail
+          data={report.populationData}
+          dongName={report.populationDongName}
+        />
+      ),
+    });
+  };
 
   const loadStoreList = async () => {
     if (!report?.coordinates || storeList.length > 0) {
@@ -240,7 +256,12 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
       {/* Peak times - real data or estimated */}
       {report.isRealPopulation && report.populationData && report.populationData.length > 0 ? (
         <div style={styles.peakSection}>
-          <h4 style={styles.subTitle}>시간대별 유동인구</h4>
+          <h4 style={styles.subTitle}>
+            시간대별 유동인구
+            {report.populationDongName && (
+              <span style={styles.popDongLabel}> · {report.populationDongName}</span>
+            )}
+          </h4>
           {(() => {
             const maxPop = Math.max(...report.populationData!.map((p) => p.population));
             return (
@@ -248,7 +269,6 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
                 {report.populationData!.map((pt) => {
                   const ratio = maxPop > 0 ? pt.population / maxPop : 0;
                   const level = ratio >= 0.7 ? 'high' : ratio >= 0.4 ? 'mid' : 'low';
-                  const genderLabel = pt.maleRatio > 55 ? '남성 비율 높음' : pt.maleRatio < 45 ? '여성 비율 높음' : '';
                   return (
                     <div key={pt.time} style={styles.peakRow}>
                       <span style={styles.peakTime}>{pt.time}</span>
@@ -264,11 +284,6 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
                           <span style={styles.popCount}>
                             약 {pt.population.toLocaleString()}명
                           </span>
-                          {(pt.dominantAge || genderLabel) && (
-                            <span style={styles.popMeta}>
-                              {pt.dominantAge}{pt.dominantAge && genderLabel ? ' / ' : ''}{genderLabel}
-                            </span>
-                          )}
                         </div>
                       </div>
                     </div>
@@ -277,7 +292,22 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
               </div>
             );
           })()}
-          <span style={styles.disclaimerReal}>* 실제 유동인구 데이터 (서울시 제공)</span>
+
+          <div style={styles.populationDetailWrap}>
+            <Button
+              display="full"
+              variant="weak"
+              color="dark"
+              size="large"
+              onClick={openPopulationDetail}
+            >
+              연령·성별 자세히 보기
+            </Button>
+          </div>
+
+          <span style={styles.disclaimerReal}>
+            * 실제 유동인구 데이터 (서울시 제공)
+          </span>
         </div>
       ) : null}
 
@@ -306,13 +336,16 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
       {/* Store list */}
       <div style={styles.divider} />
       {!showStoreList ? (
-        <button
-          style={styles.storeListBtn}
+        <Button
+          display="full"
+          variant="weak"
+          color="dark"
+          size="large"
+          loading={storeListLoading}
           onClick={loadStoreList}
-          disabled={storeListLoading}
         >
-          {storeListLoading ? '업장 목록 로딩 중...' : '주변 업장 목록 보기'}
-        </button>
+          주변 업장 목록 보기
+        </Button>
       ) : storeList.length > 0 ? (
         <div style={styles.storeListSection}>
           <h4 style={styles.subTitle}>주변 업장 ({storeList.length}개)</h4>
@@ -330,6 +363,17 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
           )}
         </div>
       ) : null}
+
+      <div style={styles.divider} />
+      <p style={styles.sourceFooter}>
+        데이터 출처 · 소상공인시장진흥공단 · 국토교통부 · 한국자산관리공사 (온비드)
+        {report.isRealPopulation && ' · 서울 열린데이터광장'}
+      </p>
+      <p style={styles.disclaimerFooter}>
+        공공데이터 원본을 가공 없이 표시합니다. 상호·주소·거래가의 최신성과
+        정확성은 원 제공기관을 따르며, 창업·투자 등 주요 의사결정 시에는
+        반드시 원본 확인이 필요합니다.
+      </p>
     </motion.div>
   );
 }
@@ -523,6 +567,27 @@ const styles: Record<string, React.CSSProperties> = {
     marginTop: 8,
     fontSize: 11,
     color: '#3182F6',
+  },
+  popDongLabel: {
+    fontSize: 12,
+    fontWeight: 400,
+    color: '#8B95A1',
+    marginLeft: 4,
+  },
+  populationDetailWrap: {
+    marginTop: 16,
+  },
+  sourceFooter: {
+    margin: '16px 0 4px',
+    fontSize: 11,
+    color: '#8B95A1',
+    lineHeight: 1.5,
+  },
+  disclaimerFooter: {
+    margin: 0,
+    fontSize: 11,
+    color: '#B0B8C1',
+    lineHeight: 1.6,
   },
   popDetail: {
     display: 'flex',
