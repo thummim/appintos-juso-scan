@@ -23,7 +23,7 @@ export function usePropertySearch() {
       setReport(result);
     } catch (err) {
       if (import.meta.env.DEV) console.error('Property search failed:', err);
-      setError('정보를 조회할 수 없습니다. 잠시 후 다시 시도해주세요.');
+      setError('정보를 조회하지 못했어요. 잠시 후 다시 시도해 주세요.');
     } finally {
       setLoading(false);
     }

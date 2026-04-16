@@ -246,7 +246,7 @@ describe('API service', () => {
       } as Response);
 
       await expect(fetchCommercialTrade('11680', '202603')).rejects.toThrow(
-        /등록되지 않았습니다/,
+        /등록되지 않았어요/,
       );
     });
   });

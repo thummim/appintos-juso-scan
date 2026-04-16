@@ -33,7 +33,7 @@ export function CategoryPicker({ selected, categories, onSelect }: CategoryPicke
   return (
     <div style={styles.container}>
       <h4 style={styles.title}>업종별 경쟁 분석</h4>
-      <p style={styles.subtitle}>업종을 선택하면 반경 500m 경쟁 현황을 분석합니다</p>
+      <p style={styles.subtitle}>업종을 선택하면 반경 500m 경쟁 현황을 분석해요</p>
 
       <div style={styles.selectRow}>
         <div style={styles.selectWrap}>

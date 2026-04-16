@@ -155,7 +155,7 @@ export function AddressSearch({ onSelect, loading }: AddressSearchProps) {
       </AnimatePresence>
 
       {noResults && !searching && (
-        <div style={styles.noResults}>검색 결과가 없습니다. 주소를 다시 확인해주세요.</div>
+        <div style={styles.noResults}>검색 결과가 없어요. 주소를 다시 확인해 주세요.</div>
       )}
     </div>
   );

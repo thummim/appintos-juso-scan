@@ -91,7 +91,7 @@ async function fetchMolit<T>(
   });
   const text = await res.text();
   if (text.includes('Request Blocked')) {
-    throw new Error('API 키가 이 서비스(국토부 실거래가)에 등록되지 않았습니다.');
+    throw new Error('API 키가 이 서비스에 등록되지 않았어요.');
   }
   if (!res.ok) throw new Error(`MOLIT API error: ${res.status}`);
   if (!text.trim()) return [];

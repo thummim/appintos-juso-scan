@@ -175,7 +175,7 @@ export function CommercialTransactionList({ lawdCd, emdNm, jibun }: Props) {
           <p style={styles.errorTitle}>국토부 실거래 API 호출 실패</p>
           <p style={styles.errorDetail}>{apiError}</p>
           <p style={styles.errorHint}>
-            data.go.kr 개발계정에서 "국토교통부_상업업무용 부동산 매매 실거래자료" 활용 신청이 필요합니다.
+            data.go.kr 개발계정에서 "국토교통부_상업업무용 부동산 매매 실거래자료" 활용 신청이 필요해요.
           </p>
         </div>
       </div>
@@ -385,8 +385,8 @@ export function CommercialTransactionList({ lawdCd, emdNm, jibun }: Props) {
         {filtered.length === 0 && (
           <div style={styles.empty}>
             {exactOnly
-              ? '이 건물의 상가 거래 내역이 없습니다'
-              : '해당 지역의 상가 거래 내역이 없습니다'}
+              ? '이 건물의 상가 거래 내역이 없어요'
+              : '이 지역의 상가 거래 내역이 없어요'}
           </div>
         )}
       </div>
@@ -394,8 +394,8 @@ export function CommercialTransactionList({ lawdCd, emdNm, jibun }: Props) {
         데이터 출처 · 국토교통부 상업업무용 부동산 매매 실거래가
       </p>
       <p style={styles.disclaimerFooter}>
-        공공데이터 원본을 가공 없이 표시합니다. 신고일 기준 정보이며, 실제
-        거래 상황과 다를 수 있습니다.
+        공공데이터 원본을 가공 없이 보여드려요. 신고일 기준 정보이며, 실제
+        거래 상황과 다를 수 있어요.
       </p>
     </div>
   );

@@ -119,7 +119,7 @@ describe('useCommercialAnalysis', () => {
       expect(result.current.error).not.toBeNull();
     });
 
-    expect(result.current.error).toContain('상권 정보를 불러올 수 없습니다');
+    expect(result.current.error).toContain('상권 정보를 불러오지 못했어요');
   });
 
   it('sets specific error for TimeoutError', async () => {
@@ -154,7 +154,7 @@ describe('useCommercialAnalysis', () => {
       expect(result.current.error).not.toBeNull();
     });
 
-    expect(result.current.error).toContain('상권 데이터를 찾을 수 없습니다');
+    expect(result.current.error).toContain('상권 데이터를 찾지 못했어요');
   });
 
   it('cancels in-flight request on unmount', async () => {

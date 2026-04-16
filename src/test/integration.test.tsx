@@ -41,7 +41,7 @@ describe('Integration: App', () => {
     render(<AppWithProvider />);
     expect(screen.getByText('강남역')).toBeInTheDocument();
     expect(screen.getByText('홍대입구')).toBeInTheDocument();
-    expect(screen.getByText('서울 동작구 상도로 369')).toBeInTheDocument();
+    expect(screen.getByText('건대입구역')).toBeInTheDocument();
   });
 
   it('shows autocomplete dropdown after typing address', async () => {
@@ -109,6 +109,6 @@ describe('Integration: App', () => {
 
   it('shows empty state message when no report', () => {
     render(<AppWithProvider />);
-    expect(screen.getByText('주소를 입력하면 상권을 분석해드립니다')).toBeInTheDocument();
+    expect(screen.getByText('주소를 입력하면 상권을 분석해드려요')).toBeInTheDocument();
   });
 });

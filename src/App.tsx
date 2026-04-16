@@ -253,7 +253,7 @@ export default function App() {
             <circle cx="12" cy="9" r="2.5" />
           </svg>
           <p style={styles.emptyText}>
-            주소를 입력하면 상권을 분석해드립니다
+            주소를 입력하면 상권을 분석해드려요
           </p>
 
           {history.length > 0 && (

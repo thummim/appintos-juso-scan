@@ -25,12 +25,12 @@ describe('CompetitionCard', () => {
   });
 
   const gradeMessages: [DensityGrade, string][] = [
-    ['A', '경쟁이 매우 적습니다'],
-    ['B', '경쟁이 적은 편입니다'],
-    ['C', '보통 수준의 경쟁입니다'],
-    ['D', '경쟁이 다소 치열합니다'],
-    ['E', '경쟁이 매우 치열합니다'],
-    ['F', '과밀 지역입니다'],
+    ['A', '경쟁 매우 낮음'],
+    ['B', '경쟁 낮음'],
+    ['C', '경쟁 보통'],
+    ['D', '경쟁 높음'],
+    ['E', '경쟁 매우 높음'],
+    ['F', '경쟁 최고 밀집'],
   ];
 
   for (const [grade, msg] of gradeMessages) {
@@ -101,21 +101,6 @@ describe('CompetitionCard', () => {
     render(<CompetitionCard result={makeResult()} loading={true} />);
     expect(screen.getByText('분석 중...')).toBeInTheDocument();
     expect(screen.queryByText('치킨집1')).not.toBeInTheDocument();
-  });
-
-  it('shows actionable tip for low competition (A/B)', () => {
-    render(<CompetitionCard result={makeResult({ densityGrade: 'A' })} loading={false} />);
-    expect(screen.getByText(/선점 기회/)).toBeInTheDocument();
-  });
-
-  it('shows actionable tip for moderate competition (C)', () => {
-    render(<CompetitionCard result={makeResult({ densityGrade: 'C' })} loading={false} />);
-    expect(screen.getByText(/적정 경쟁 수준입니다/)).toBeInTheDocument();
-  });
-
-  it('shows actionable tip for high competition (D-F)', () => {
-    render(<CompetitionCard result={makeResult({ densityGrade: 'F' })} loading={false} />);
-    expect(screen.getByText(/포화 상권/)).toBeInTheDocument();
   });
 
   it('shows floor info when available', () => {

@@ -46,7 +46,7 @@ export function CategoryDetailSheet({
         );
         setCompetition(result);
       } catch (e) {
-        setError(e instanceof Error ? e.message : '데이터를 불러올 수 없습니다');
+        setError(e instanceof Error ? e.message : '데이터를 불러오지 못했어요');
       } finally {
         setLoading(false);
       }
@@ -140,7 +140,7 @@ export function CategoryDetailSheet({
         )}
         {!loading && !competition && !error && subcategories.length === 0 && (
           <p style={styles.emptyText}>
-            이 업종의 세부 데이터가 없습니다.
+            이 업종의 세부 데이터가 아직 없어요.
           </p>
         )}
       </div>

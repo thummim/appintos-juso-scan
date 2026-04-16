@@ -58,7 +58,7 @@ export function CommercialAuctionList({ sido, sigungu, emdNm }: Props) {
       } catch (err) {
         if (cancelled) return;
         if (import.meta.env.DEV) console.error('OnBid2 fetch error:', err);
-        setError('공매 정보를 불러올 수 없습니다.');
+        setError('공매 정보를 불러오지 못했어요.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -233,8 +233,8 @@ export function CommercialAuctionList({ sido, sigungu, emdNm }: Props) {
         {filtered.length === 0 && (
           <div style={styles.empty}>
             {items.length > 0
-              ? `${emdNm} 지역의 공매 물건이 없습니다. "${sigungu} 전체"로 확인해보세요.`
-              : '해당 지역의 공매 물건이 없습니다.'}
+              ? `${emdNm} 지역의 공매 물건이 없어요. "${sigungu} 전체"로 확인해보세요.`
+              : '해당 지역의 공매 물건이 없어요.'}
           </div>
         )}
       </div>
@@ -242,8 +242,8 @@ export function CommercialAuctionList({ sido, sigungu, emdNm }: Props) {
         데이터 출처 · 한국자산관리공사 온비드 공매정보 (data.go.kr)
       </p>
       <p style={styles.disclaimerFooter}>
-        공공데이터 원본을 가공 없이 표시합니다. 입찰 참여 전 온비드
-        (www.onbid.co.kr)에서 원본 공고문 확인이 필요합니다.
+        공공데이터 원본을 가공 없이 보여드려요. 입찰 참여 전 온비드
+        (www.onbid.co.kr)에서 원본 공고문을 확인해 주세요.
       </p>
     </div>
   );

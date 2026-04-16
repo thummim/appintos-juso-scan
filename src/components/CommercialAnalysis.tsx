@@ -349,9 +349,9 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
         {report.isRealPopulation && ' · 서울 열린데이터광장'}
       </p>
       <p style={styles.disclaimerFooter}>
-        공공데이터 원본을 가공 없이 표시합니다. 상호·주소·거래가의 최신성과
+        공공데이터 원본을 가공 없이 보여드려요. 상호·주소·거래가의 최신성과
         정확성은 원 제공기관을 따르며, 창업·투자 등 주요 의사결정 시에는
-        반드시 원본 확인이 필요합니다.
+        반드시 원본을 확인해 주세요.
       </p>
     </motion.div>
   );
