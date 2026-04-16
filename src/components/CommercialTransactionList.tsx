@@ -175,7 +175,7 @@ export function CommercialTransactionList({ lawdCd, emdNm, jibun }: Props) {
           <p style={styles.errorTitle}>국토부 실거래 API 호출 실패</p>
           <p style={styles.errorDetail}>{apiError}</p>
           <p style={styles.errorHint}>
-            data.go.kr 개발계정에서 "국토교통부_상업업무용 부동산 매매 실거래자료" 활용 신청이 필요해요.
+            국토부 실거래 API 활용 신청이 필요해요. 관리자에게 문의해 주세요.
           </p>
         </div>
       </div>

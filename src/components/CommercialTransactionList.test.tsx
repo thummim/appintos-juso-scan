@@ -154,6 +154,6 @@ describe('CommercialTransactionList', () => {
       expect(screen.getByText(/국토부 실거래 API 호출 실패/)).toBeInTheDocument();
     }, { timeout: 5000 });
 
-    expect(screen.getByText(/data.go.kr 개발계정/)).toBeInTheDocument();
+    expect(screen.getByText(/관리자에게 문의/)).toBeInTheDocument();
   });
 });

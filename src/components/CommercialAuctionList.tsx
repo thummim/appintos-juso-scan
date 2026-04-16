@@ -239,11 +239,11 @@ export function CommercialAuctionList({ sido, sigungu, emdNm }: Props) {
         )}
       </div>
       <p style={styles.sourceFooter}>
-        데이터 출처 · 한국자산관리공사 온비드 공매정보 (data.go.kr)
+        데이터 출처 · 한국자산관리공사 온비드 공매정보
       </p>
       <p style={styles.disclaimerFooter}>
         공공데이터 원본을 가공 없이 보여드려요. 입찰 참여 전 온비드
-        (www.onbid.co.kr)에서 원본 공고문을 확인해 주세요.
+        원본 공고문은 온비드에서 확인해 주세요.
       </p>
     </div>
   );
