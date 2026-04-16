@@ -28,11 +28,13 @@ export function CategoryDetailSheet({
   const [selectedSub, setSelectedSub] = useState('');
   const [competition, setCompetition] = useState<CompetitionResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchCompetition = useCallback(
     async (code: string, name: string, level: 'mcls' | 'scls') => {
       setLoading(true);
       setCompetition(null);
+      setError(null);
       try {
         const result = await analyzeCompetition(
           coordinates.lon,
@@ -43,8 +45,8 @@ export function CategoryDetailSheet({
           radius,
         );
         setCompetition(result);
-      } catch {
-        // silently fail
+      } catch (e) {
+        setError(e instanceof Error ? e.message : '데이터를 불러올 수 없습니다');
       } finally {
         setLoading(false);
       }
@@ -129,7 +131,10 @@ export function CategoryDetailSheet({
             totalStoreCount={totalCount}
           />
         )}
-        {!loading && !competition && subcategories.length === 0 && (
+        {error && (
+          <p style={styles.errorText}>{error}</p>
+        )}
+        {!loading && !competition && !error && subcategories.length === 0 && (
           <p style={styles.emptyText}>
             이 업종의 세부 데이터가 없습니다.
           </p>
@@ -210,5 +215,11 @@ const styles: Record<string, React.CSSProperties> = {
     padding: '40px 0',
     fontSize: 14,
     color: '#B0B8C1',
+  },
+  errorText: {
+    textAlign: 'center' as const,
+    padding: '24px 0',
+    fontSize: 13,
+    color: '#EF4444',
   },
 };

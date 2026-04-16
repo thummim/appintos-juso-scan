@@ -32,8 +32,8 @@ function ComparisonLoader({
   addrA: AddressSearchResult;
   addrB: AddressSearchResult;
 }) {
-  const a = useCommercialAnalysis(addrA.roadAddr, addrA.emdNm, addrA.admCd);
-  const b = useCommercialAnalysis(addrB.roadAddr, addrB.emdNm, addrB.admCd);
+  const a = useCommercialAnalysis(addrA.roadAddr, addrA.emdNm, addrA.admCd, 500, addrA.bdNm, addrA.sggNm);
+  const b = useCommercialAnalysis(addrB.roadAddr, addrB.emdNm, addrB.admCd, 500, addrB.bdNm, addrB.sggNm);
 
   if (a.loading || b.loading) {
     return (
@@ -109,16 +109,6 @@ export default function App() {
   }, [pendingAddr, search]);
 
   // Direct search (from history/examples) — select + confirm in one step
-  const searchDirect = useCallback(
-    (addr: AddressSearchResult) => {
-      addHistory(addr);
-      setHistory(loadHistory());
-      search(addr);
-      setPendingAddr(null);
-    },
-    [search],
-  );
-
   const removeFromHistory = useCallback((roadAddr: string) => {
     removeHistory(roadAddr);
     setHistory(loadHistory());
@@ -128,7 +118,7 @@ export default function App() {
     try {
       const results = await searchAddresses(keyword);
       if (results.length > 0) {
-        searchDirect(results[0]);
+        handleAddressSelect(results[0]);
       }
     } catch {
       // Silently ignore — user can retry manually
@@ -174,10 +164,8 @@ export default function App() {
               <>
                 <Button
                   size="medium"
-                  color="primary"
-                  variant="fill"
-                  loading={prefetching}
-                  disabled={!pendingAddr && !prefetching}
+                  color={pendingAddr ? 'primary' : 'dark'}
+                  variant={pendingAddr ? 'fill' : 'weak'}
                   onClick={confirmSearch}
                 >
                   조회
@@ -272,7 +260,7 @@ export default function App() {
                 <div key={h.roadAddr} style={styles.historyRow}>
                   <button
                     style={styles.historyBtn}
-                    onClick={() => searchDirect(h.addr)}
+                    onClick={() => { addHistory(h.addr); setHistory(loadHistory()); search(h.addr); setPendingAddr(null); }}
                   >
                     <span style={styles.historyAddr}>{h.roadAddr}</span>
                     {h.bdNm && <span style={styles.historyBdNm}>{h.bdNm}</span>}
@@ -338,7 +326,7 @@ export default function App() {
                 },
                 {
                   key: 'trades',
-                  label: '상가거래',
+                  label: '주변 상가 매매이력',
                   content: (
                     <Suspense fallback={<div style={{ padding: 20, textAlign: 'center', color: '#B0B8C1' }}>로딩 중...</div>}>
                       <CommercialTransactionList

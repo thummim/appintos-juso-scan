@@ -3,12 +3,12 @@ import { motion } from 'motion/react';
 import type { CompetitionResult, DensityGrade } from '../services/types';
 
 const GRADE_CONFIG: Record<DensityGrade, { color: string; bg: string; msg: string }> = {
-  A: { color: '#10B981', bg: '#ECFDF5', msg: '경쟁이 매우 적습니다' },
-  B: { color: '#10B981', bg: '#ECFDF5', msg: '경쟁이 적은 편입니다' },
-  C: { color: '#F59E0B', bg: '#FFFBEB', msg: '보통 수준의 경쟁입니다' },
-  D: { color: '#F59E0B', bg: '#FFFBEB', msg: '경쟁이 다소 치열합니다' },
-  E: { color: '#EF4444', bg: '#FEF2F2', msg: '경쟁이 매우 치열합니다' },
-  F: { color: '#EF4444', bg: '#FEF2F2', msg: '과밀 지역입니다' },
+  A: { color: '#10B981', bg: '#ECFDF5', msg: '경쟁 매우 낮음' },
+  B: { color: '#10B981', bg: '#ECFDF5', msg: '경쟁 낮음' },
+  C: { color: '#F59E0B', bg: '#FFFBEB', msg: '경쟁 보통' },
+  D: { color: '#F59E0B', bg: '#FFFBEB', msg: '경쟁 높음' },
+  E: { color: '#EF4444', bg: '#FEF2F2', msg: '경쟁 매우 높음' },
+  F: { color: '#EF4444', bg: '#FEF2F2', msg: '경쟁 최고 밀집' },
 };
 
 interface CompetitionCardProps {
@@ -51,11 +51,6 @@ export function CompetitionCard({ result, loading, radius = 500, totalStoreCount
           </span>
           <span style={styles.gradeDetail}>
             반경 {radius >= 1000 ? `${(radius / 1000).toLocaleString()}km` : `${radius}m`} 내 {result.categoryName} {result.storeCount}개
-          </span>
-          <span style={styles.gradeExplain}>
-            {result.densityGrade <= 'B' ? '진입 장벽이 낮아 창업에 유리합니다' :
-             result.densityGrade <= 'D' ? '비슷한 업종이 있으니 차별화가 필요합니다' :
-             '포화 상태로 신중한 검토가 필요합니다'}
           </span>
         </div>
       </div>
@@ -109,17 +104,6 @@ export function CompetitionCard({ result, loading, radius = 500, totalStoreCount
         </div>
       )}
 
-      {/* Actionable tips */}
-      <div style={styles.tipSection}>
-        <h4 style={styles.tipTitle}>[참고]</h4>
-        <p style={styles.tipText}>
-          {result.densityGrade <= 'B'
-            ? '경쟁이 적어 선점 기회가 있습니다. 초기 마케팅에 집중하세요.'
-            : result.densityGrade === 'C'
-              ? '적정 경쟁 수준입니다. 메뉴나 서비스로 차별화하세요.'
-              : '포화 상권입니다. 기존 매장과 확실히 다른 컨셉이 필요합니다.'}
-        </p>
-      </div>
     </motion.div>
   );
 }

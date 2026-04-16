@@ -87,7 +87,7 @@ describe('Integration: App', () => {
     await waitFor(
       () => {
         expect(screen.getByText('상권')).toBeInTheDocument();
-        expect(screen.getByText('상가거래')).toBeInTheDocument();
+        expect(screen.getByText('주변 상가 매매이력')).toBeInTheDocument();
       },
       { timeout: 3000 },
     );
