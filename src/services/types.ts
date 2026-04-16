@@ -167,6 +167,7 @@ export interface AreaInsight {
   value: string;
   detail: string;
   level: 'high' | 'mid' | 'low';
+  lclsCodes: string[];
 }
 
 export interface PopulationTimeSlot {

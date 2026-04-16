@@ -73,7 +73,17 @@ describe('Integration: App', () => {
 
     fireEvent.click(screen.getByText('서울특별시 동작구 상도로 369'));
 
-    // Should show tabs after selecting address
+    // Address selected → 조회 button becomes enabled → click it
+    await waitFor(
+      () => {
+        const btn = screen.getByRole('button', { name: '조회' });
+        expect(btn).not.toBeDisabled();
+      },
+      { timeout: 5000 },
+    );
+    fireEvent.click(screen.getByRole('button', { name: '조회' }));
+
+    // Should show tabs after confirming search
     await waitFor(
       () => {
         expect(screen.getByText('상권')).toBeInTheDocument();

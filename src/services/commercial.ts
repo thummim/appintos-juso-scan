@@ -366,18 +366,7 @@ async function fetchStoreZoneInRadius(
 
 // ── Large category code → name mapping ──
 
-const LCLS_NAME: Record<string, string> = {
-  I2: '음식',
-  G2: '소매',
-  P1: '교육',
-  M1: '전문·사무',
-  Q1: '보건의료',
-  S2: '수리·개인',
-  L1: '부동산',
-  N1: '시설관리·임대',
-  R1: '예술·스포츠',
-  I1: '숙박',
-};
+import { LCLS_NAME } from './categories';
 
 // Non-commercial zone name patterns — filter out police/schools/government
 const NON_COMMERCIAL_ZONE_PATTERNS: RegExp[] = [
@@ -545,42 +534,49 @@ function analyzeAreaInsights(
       value: `${eduCount}개`,
       detail: `전체 대비 ${pct(eduCount)}%`,
       level: level(eduCount, 50, 150),
+      lclsCodes: ['P1'],
     },
     {
       label: '사무·직장',
       value: `${officeCount}개`,
       detail: `전문사무 ${m1} · 시설관리 ${n1}`,
       level: level(officeCount, 75, 200),
+      lclsCodes: ['M1', 'N1'],
     },
     {
       label: '음식점',
       value: `${foodCount}개`,
       detail: `전체 대비 ${foodRatio.toFixed(1)}%`,
       level: foodRatio >= 35 ? 'high' : foodRatio >= 20 ? 'mid' : 'low',
+      lclsCodes: ['I2'],
     },
     {
       label: '생활 인프라',
       value: `${infraCount}개`,
       detail: `소매 ${retailCount} · 보건의료 ${healthCount}`,
       level: level(infraCount, 150, 500),
+      lclsCodes: ['G2', 'Q1'],
     },
     {
       label: '여가·숙박',
       value: `${nightIndicator}개`,
       detail: `예술스포츠 ${artSportCount} · 숙박 ${accommCount}`,
       level: level(nightIndicator, 50, 150),
+      lclsCodes: ['R1', 'I1'],
     },
     {
       label: '수리·개인서비스',
       value: `${repairCount}개`,
       detail: `전체 대비 ${pct(repairCount)}%`,
       level: level(repairCount, 75, 200),
+      lclsCodes: ['S2'],
     },
     {
       label: '부동산',
       value: `${realEstateCount}개`,
       detail: `전체 대비 ${pct(realEstateCount)}%`,
       level: level(realEstateCount, 50, 150),
+      lclsCodes: ['L1'],
     },
   ];
 }

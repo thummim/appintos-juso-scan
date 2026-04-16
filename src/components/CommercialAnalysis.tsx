@@ -1,13 +1,12 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { motion } from 'motion/react';
 import { Button, useBottomSheet } from '@toss/tds-mobile';
 import { useCommercialAnalysis } from '../hooks/useCommercialAnalysis';
 import { fetchStoreListInRadius } from '../services/commercial';
-import { CategoryPicker } from './CategoryPicker';
-import { CompetitionCard } from './CompetitionCard';
 import { PopulationDetail } from './PopulationDetail';
-import type { SbizStoreItem } from '../services/types';
+import { CategoryDetailSheet } from './CategoryDetailSheet';
+import type { SbizStoreItem, AreaInsight } from '../services/types';
 
 const CHART_COLORS = [
   '#333D4B', '#3182F6', '#10B981', '#F59E0B',
@@ -32,14 +31,28 @@ const RADIUS_OPTIONS = [
 
 export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: CommercialAnalysisProps) {
   const [radius, setRadius] = useState(500);
-  const { report, competition, loading, competitionLoading, error, selectCategory } =
+  const { report, loading, error } =
     useCommercialAnalysis(roadAddr, dongName, admCd, radius, bdNm, sggNm);
-  const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [storeList, setStoreList] = useState<SbizStoreItem[]>([]);
   const [storeListLoading, setStoreListLoading] = useState(false);
   const [showStoreList, setShowStoreList] = useState(false);
-  const competitionRef = useRef<HTMLDivElement>(null);
   const { open: openBottomSheet } = useBottomSheet();
+
+  const openCategoryDetail = (insight: AreaInsight) => {
+    if (!report?.coordinates) return;
+    openBottomSheet({
+      header: `${insight.label} 상세`,
+      children: (
+        <CategoryDetailSheet
+          label={insight.label}
+          totalCount={parseInt(insight.value) || 0}
+          lclsCodes={insight.lclsCodes}
+          coordinates={report.coordinates}
+          radius={radius}
+        />
+      ),
+    });
+  };
 
   const openPopulationDetail = () => {
     if (!report?.populationData?.length) return;
@@ -68,23 +81,6 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
       setShowStoreList(true);
     } catch { /* ignore */ }
     finally { setStoreListLoading(false); }
-  };
-
-  // Scroll competition result into view when it loads
-  useEffect(() => {
-    if (competition && competitionRef.current) {
-      competitionRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-  }, [competition]);
-
-  const handleCategorySelect = (code: string, name: string, level: 'mcls' | 'scls') => {
-    // Toggle off if already selected
-    if (selectedCode === code) {
-      setSelectedCode(null);
-      return;
-    }
-    setSelectedCode(code);
-    selectCategory(code, name, level);
   };
 
   if (loading) {
@@ -130,7 +126,6 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
             setRadius(Number(e.target.value));
             setStoreList([]);
             setShowStoreList(false);
-            setSelectedCode(null);
           }}
           style={styles.radiusSelect}
         >
@@ -224,14 +219,17 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
       {report.insights.length > 0 && (
         <div style={styles.insightSection}>
           <h4 style={styles.subTitle}>주변 환경 분석</h4>
+          <p style={styles.insightHint}>업종을 터치하면 세부 분석을 볼 수 있어요</p>
           <div style={styles.insightGrid}>
             {report.insights.map((insight, i) => (
-              <motion.div
+              <motion.button
                 key={insight.label}
                 style={styles.insightCard}
                 initial={{ opacity: 0, x: -12 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.08, duration: 0.3 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => openCategoryDetail(insight)}
               >
                 <div style={styles.insightHeader}>
                   <span style={styles.insightLabel}>{insight.label}</span>
@@ -243,8 +241,11 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
                     {insight.value}
                   </span>
                 </div>
-                <span style={styles.insightDetail}>{insight.detail}</span>
-              </motion.div>
+                <div style={styles.insightBottom}>
+                  <span style={styles.insightDetail}>{insight.detail}</span>
+                  <span style={styles.insightArrow}>→</span>
+                </div>
+              </motion.button>
             ))}
           </div>
         </div>
@@ -310,28 +311,6 @@ export function CommercialAnalysis({ roadAddr, dongName, admCd, bdNm, sggNm }: C
           </span>
         </div>
       ) : null}
-
-      {/* Divider */}
-      <div style={styles.divider} />
-
-      {/* Category picker */}
-      <CategoryPicker
-        selected={selectedCode}
-        categories={report.categoryBreakdown}
-        onSelect={handleCategorySelect}
-      />
-
-      {/* Competition result */}
-      <div ref={competitionRef}>
-        {competition && (
-          <CompetitionCard result={competition} loading={competitionLoading} radius={radius} totalStoreCount={report.totalStoreCount} />
-        )}
-        {competitionLoading && !competition && (
-          <div style={{ marginTop: 16, textAlign: 'center', padding: 20, color: '#B0B8C1', fontSize: 15 }}>
-            경쟁 분석 중...
-          </div>
-        )}
-      </div>
 
       {/* Store list */}
       <div style={styles.divider} />
@@ -495,6 +474,11 @@ const styles: Record<string, React.CSSProperties> = {
   insightSection: {
     marginTop: 24,
   },
+  insightHint: {
+    margin: '6px 0 0',
+    fontSize: 12,
+    color: '#B0B8C1',
+  },
   insightGrid: {
     marginTop: 10,
     display: 'flex',
@@ -503,9 +487,25 @@ const styles: Record<string, React.CSSProperties> = {
   },
   insightCard: {
     padding: '12px 14px',
-    backgroundColor: '#F4F4F4',
-    borderRadius: 10,
+    backgroundColor: 'white',
+    borderRadius: 12,
     border: '1px solid #E5E8EB',
+    cursor: 'pointer',
+    textAlign: 'left' as const,
+    width: '100%',
+    transition: 'border-color 0.15s, box-shadow 0.15s',
+  },
+  insightBottom: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  insightArrow: {
+    fontSize: 14,
+    color: '#3182F6',
+    fontWeight: 700,
+    flexShrink: 0,
   },
   insightHeader: {
     display: 'flex',
