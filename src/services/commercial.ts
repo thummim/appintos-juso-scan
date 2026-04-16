@@ -310,7 +310,7 @@ export async function fetchStoreListInRadius(
   cy: number,
   radius: number,
   filterCode?: string,
-  filterLevel?: 'mcls' | 'scls',
+  filterLevel?: 'mcls' | 'scls' | 'lcls',
 ): Promise<SbizStoreItem[]> {
   const baseParams: Record<string, string> = {
     cx: String(cx),
@@ -319,7 +319,9 @@ export async function fetchStoreListInRadius(
     numOfRows: '1000',
   };
   if (filterCode) {
-    if (filterLevel === 'scls') {
+    if (filterLevel === 'lcls') {
+      baseParams.indsLclsCd = filterCode;
+    } else if (filterLevel === 'scls') {
       baseParams.indsSclsCd = filterCode;
     } else {
       baseParams.indsMclsCd = filterCode;
@@ -603,7 +605,7 @@ export async function analyzeCompetition(
   cy: number,
   code: string,
   categoryName: string,
-  filterLevel: 'mcls' | 'scls' = 'mcls',
+  filterLevel: 'mcls' | 'scls' | 'lcls' = 'mcls',
   radius: number = 500,
 ): Promise<CompetitionResult> {
   const stores = await fetchStoreListInRadius(cx, cy, radius, code, filterLevel);

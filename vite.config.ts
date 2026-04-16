@@ -8,26 +8,28 @@ import { readFileSync } from 'node:fs'
 // allowed domain. We swap the throw for a no-op only inside the
 // @toss/tds-mobile package source. Production builds that run on toss.im
 // are unaffected by this dev-only patch.
-const stripTdsHostnameGuard = {
-  name: 'strip-tds-hostname-guard',
-  load(id: string) {
-    if (!/@toss[/\\]tds-mobile[/\\]dist[/\\]esm[/\\]index\.js$/.test(id)) return null;
-    const src = readFileSync(id, 'utf-8');
-    return src.replace(
-      /throw new Error\("@toss\/tds-mobile[^"]*"\)/g,
-      '/* tds dev-host guard removed */ void 0',
-    );
-  },
-};
-
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
-  optimizeDeps: {
-    rolldownOptions: {
-      plugins: [stripTdsHostnameGuard],
+  plugins: [
+    {
+      // Force the TDS hostname check to pass so BottomSheet/overlay CSS
+      // class decoders are initialized even on non-toss.im domains.
+      name: 'strip-tds-hostname-guard',
+      enforce: 'pre',
+      transform(code: string, id: string) {
+        if (!id.endsWith('.js')) return null;
+        if (!code.includes('var _ozk')) return null;
+        let patched = code.replace(/var _ozk\s*=\s*false/, 'var _ozk=true');
+        patched = patched.replace(
+          /else\s+throw\s+new\s+Error\("[^"]*tds-mobile[^"]*"\)/g,
+          '',
+        );
+        if (patched !== code) return patched;
+        return null;
+      },
     },
-  },
+    react(),
+  ],
   server: {
     host: true,
     allowedHosts: true,

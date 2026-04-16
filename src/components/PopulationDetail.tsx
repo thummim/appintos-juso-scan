@@ -18,7 +18,9 @@ export function PopulationDetail({ data, dongName }: Props) {
   if (!slot) return null;
 
   const femaleRatio = 100 - slot.maleRatio;
-  const totalByAge = slot.maleByAge.map((m, i) => m + slot.femaleByAge[i]);
+  const maleByAge = slot.maleByAge || [0, 0, 0, 0, 0, 0, 0, 0];
+  const femaleByAge = slot.femaleByAge || [0, 0, 0, 0, 0, 0, 0, 0];
+  const totalByAge = maleByAge.map((m, i) => m + femaleByAge[i]);
   const maxAgeCount = Math.max(...totalByAge, 1);
 
   return (

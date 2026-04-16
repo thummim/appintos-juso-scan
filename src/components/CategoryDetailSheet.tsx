@@ -31,7 +31,7 @@ export function CategoryDetailSheet({
   const [error, setError] = useState<string | null>(null);
 
   const fetchCompetition = useCallback(
-    async (code: string, name: string, level: 'mcls' | 'scls') => {
+    async (code: string, name: string, level: 'mcls' | 'scls' | 'lcls') => {
       setLoading(true);
       setCompetition(null);
       setError(null);
@@ -41,7 +41,7 @@ export function CategoryDetailSheet({
           coordinates.lat,
           code,
           name,
-          level,
+          level as 'mcls' | 'scls',
           radius,
         );
         setCompetition(result);
@@ -54,22 +54,25 @@ export function CategoryDetailSheet({
     [coordinates, radius],
   );
 
-  // Auto-fetch first subcategory on mount or tab change
+  // Auto-load "전체" on mount / tab change
   useEffect(() => {
-    setSelectedSub('');
+    setSelectedSub('__all__');
     setCompetition(null);
-    if (subcategories.length > 0) {
-      const first = subcategories[0];
-      fetchCompetition(first.code, first.name, first.level);
-      setSelectedSub(first.code);
-    }
+    setError(null);
+    const lclsName = LCLS_NAME[activeLcls] || label;
+    fetchCompetition(activeLcls, `${lclsName} 전체`, 'lcls');
   }, [activeLcls]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSubChange = (code: string) => {
     setSelectedSub(code);
-    const sub = subcategories.find((s) => s.code === code);
-    if (sub) {
-      fetchCompetition(sub.code, sub.name, sub.level);
+    if (code === '__all__') {
+      const lclsName = LCLS_NAME[activeLcls] || label;
+      fetchCompetition(activeLcls, `${lclsName} 전체`, 'lcls');
+    } else {
+      const sub = subcategories.find((s) => s.code === code);
+      if (sub) {
+        fetchCompetition(sub.code, sub.name, sub.level);
+      }
     }
   };
 
@@ -106,6 +109,7 @@ export function CategoryDetailSheet({
             value={selectedSub}
             onChange={(e) => handleSubChange(e.target.value)}
           >
+            <option value="__all__">전체</option>
             {subcategories.map((sub) => (
               <option key={sub.code} value={sub.code}>
                 {sub.name}

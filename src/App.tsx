@@ -118,7 +118,10 @@ export default function App() {
     try {
       const results = await searchAddresses(keyword);
       if (results.length > 0) {
-        handleAddressSelect(results[0]);
+        addHistory(results[0]);
+        setHistory(loadHistory());
+        search(results[0]);
+        setPendingAddr(null);
       }
     } catch {
       // Silently ignore — user can retry manually
@@ -279,7 +282,7 @@ export default function App() {
 
           <div style={styles.examples}>
             <p style={styles.exampleTitle}>예시 검색어</p>
-            {['강남역', '홍대입구', '서울 동작구 상도로 369'].map((ex, i) => (
+            {['강남역', '홍대입구', '건대입구역'].map((ex, i) => (
               <motion.div
                 key={ex}
                 initial={{ opacity: 0, y: 8 }}
