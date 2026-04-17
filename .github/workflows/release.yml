@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test -- --run
+
+      - name: Sync metadata
+        run: npm run meta:sync
+
+      - name: Build .ait bundle
+        run: npx ait build
+
+      - name: Build docs HTML
+        run: npm run docs:build
+
+      - name: Install Playwright browsers
+        run: npx playwright install chromium --with-deps
+
+      - name: Capture screenshots
+        run: npm run screenshots
+
+      - name: Upload .ait artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ait-bundle
+          path: '*.ait'
+
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: release/screenshots/*.png
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            *.ait
+            release/screenshots/*.png
+          generate_release_notes: true
